@@ -267,6 +267,11 @@ export function For<T>(props: ForProps<T>): ListView {
     // ===== 1️⃣ 依赖收集阶段 =====
     const list = props.each
     const len = list.length
+    // 逐索引读取建立索引级信号依赖，不可省略：
+    // 响应式数组对「已有索引的写入」只触发该索引自身的 ReactiveProperty 信号，
+    // length 信号与结构信号均不覆盖——缺少此遍历时 list[i] = newItem（同长度原地替换）
+    // 将完全静默（经实测验证）。push/pop/splice/length 截断由下方 list.length 读取覆盖，
+    // 整体替换数组由 props.each 信号覆盖，原地改属性由行内信号覆盖，唯此场景依赖本遍历。
     for (let i = 0; i < len; i++) {
       void list[i]
     }
