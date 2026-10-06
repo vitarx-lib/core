@@ -1,4 +1,5 @@
-import { isFunction, isObject, logger } from '@vitarx/utils'
+import { toRaw } from '@vitarx/responsive'
+import { hasOwnProperty, isFunction, isObject, logger } from '@vitarx/utils'
 import type { CodeLocation, View } from '../../../types/index.js'
 import type { ListView } from '../../../view/index.js'
 import type { ForProps } from './For.core.js'
@@ -173,4 +174,109 @@ export function checkKey(
   }
   usedKeys.set(key, index)
   return key
+}
+
+/**
+ * 浅层比较两个列表项的结构是否发生变化
+ *
+ * 仅供 dev 模式的陈旧引用检测使用（见 createStaleRefDetector），比较语义刻意保持「浅层」：
+ * - 原始值：Object.is 判定（NaN 视为相等）
+ * - 对象：先经 toRaw 对称化（避免「代理 vs 原始对象」混合来源时因代理包装而误报），
+ *   再比较顶层键集合与键值
+ * - 嵌套对象/数组仅比较引用、不递归——外层键值全等时行内容基本不可能陈旧，
+ *   以此换取零递归成本与清晰的误报边界
+ *
+ * @param renderedItem - 旧数据项（行视图实际呈现的数据引用，即 record.item）
+ * @param incomingItem - 新数据项（当前列表中同 key 位置上的对象）
+ * @returns {boolean} 顶层结构或任一键值不同时返回 true
+ */
+export function shallowStructChanged(renderedItem: unknown, incomingItem: unknown): boolean {
+  // 同引用必然无变化，同时天然覆盖「原地修改」这一推荐用法
+  if (Object.is(renderedItem, incomingItem)) return false
+  // 至少一方为非对象（原始值等）且值不相等，直接判定为变化
+  if (!isObject(renderedItem) || !isObject(incomingItem)) return true
+  const rawA = toRaw(renderedItem)
+  const rawB = toRaw(incomingItem)
+  // toRaw 后同源（同一原始对象的两个代理），视为无变化
+  if (Object.is(rawA, rawB)) return false
+  const keysA = Object.keys(rawA)
+  const keysB = Object.keys(rawB)
+  // 键数量不同意味着发生了属性新增或删除
+  if (keysA.length !== keysB.length) return true
+  for (const key of keysA) {
+    if (!hasOwnProperty(rawB, key)) return true
+    if (!Object.is(rawA[key], rawB[key])) return true
+  }
+  return false
+}
+
+/**
+ * 陈旧引用检测器接口
+ *
+ * 仅在 dev 模式下创建（__VITARX_DEV__ 门控），用于收集一次更新周期内
+ * 「key 命中复用但数据引用已变化」的行，并在周期结束时聚合输出一条警告。
+ *
+ * @internal
+ */
+export interface StaleRefDetector {
+  /**
+   * 检查单个复用行
+   *
+   * @param renderedItem - 行视图实际呈现的数据引用
+   * @param incomingItem - 当前列表中同 key 位置的新数据
+   * @param key - 命中的列表项 key
+   * @param index - 新列表中的索引位置
+   */
+  check(renderedItem: unknown, incomingItem: unknown, key: unknown, index: number): void
+  /** 输出本次更新周期收集到的聚合警告（无命中时静默） */
+  flush(): void
+}
+
+/**
+ * 创建陈旧引用检测器
+ *
+ * vitarx 的行更新模型是「行内信号表达式响应式 + item 不可变快照」：
+ * children 只在行创建时执行一次，复用行的内容更新通道只有原地响应式修改。
+ * 当用户以「换整个数组 + 新对象引用」的方式更新数据时，同 key 行会被静默复用、
+ * 内容陈旧且无任何提示——这正是 Vue 不可变习惯带来的预期差。
+ *
+ * 本检测器在该场景发生且浅层结构确实变化时发出警告，并给出正确的更新姿势指引；
+ * 生产构建中创建逻辑被 __VITARX_DEV__ 编译期消除，零运行时开销。
+ *
+ * @param name - 组件名称，用于警告信息
+ * @param location - 代码位置信息，用于警告定位
+ * @returns {StaleRefDetector} 检测器实例，仅 dev 模式有效
+ */
+export function createStaleRefDetector(
+  name: string,
+  location: CodeLocation | undefined
+): StaleRefDetector {
+  const staleItems: { key: unknown; index: number }[] = []
+  return {
+    check(renderedItem, incomingItem, key, index) {
+      if (shallowStructChanged(renderedItem, incomingItem)) {
+        staleItems.push({ key, index })
+      }
+    },
+    flush() {
+      if (!staleItems.length) return
+      // preview 同时携带 key 与新列表中的索引，便于快速定位陈旧行
+      const preview = staleItems
+        .slice(0, 3)
+        .map(({ key, index }) => `"${String(key)}" @ index ${index}`)
+        .join(', ')
+      const suffix =
+        staleItems.length > 3 ? `, ...and ${staleItems.length - 3} more` : ''
+      logger.warn(
+        `[${name}] Detected ${staleItems.length} reused item(s) whose data reference changed ` +
+          `(e.g. keys: [${preview}${suffix}]). ` +
+          `Row content will NOT update because children runs only once per key.\n` +
+          `To update a row, choose one of the following:\n` +
+          `  1. Mutate the item in place (recommended, triggers fine-grained signal updates)\n` +
+          `  2. Include mutable content in the key, e.g. key={item => item.id + ':' + item.version}\n` +
+          `  3. Keep object references stable for unchanged items when replacing the array`,
+        location
+      )
+    }
+  }
 }

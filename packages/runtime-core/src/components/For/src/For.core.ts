@@ -4,7 +4,13 @@ import { defineValidate, getInstance, getRenderer, viewEffect } from '../../../r
 import type { RenderChild, View } from '../../../types/index.js'
 import { resolveChild } from '../../../view/compiler/utils.js'
 import { CommentView, ListView } from '../../../view/index.js'
-import { checkKey, ensureMounted, getLIS, normalizeKeyResolver } from './For.utils.js'
+import {
+  checkKey,
+  createStaleRefDetector,
+  ensureMounted,
+  getLIS,
+  normalizeKeyResolver
+} from './For.utils.js'
 
 /**
  * 列表项记录接口
@@ -18,6 +24,13 @@ interface ListItemRecord {
   view: View
   /** 索引的响应式引用 */
   indexRef: ShallowRef<number>
+  /**
+   * 行视图实际呈现的数据项引用
+   *
+   * 仅在 buildView 时写入、复用路径只读不写——它代表「行内容的数据基准」，
+   * 供 dev 模式检测「key 命中复用但数据引用已变化」的陈旧行风险（见 createStaleRefDetector）。
+   */
+  item: unknown
 }
 
 /**
@@ -260,6 +273,10 @@ export function For<T>(props: ForProps<T>): ListView {
 
     // ===== 2️⃣ 非依赖执行阶段 =====
     untracked(() => {
+      // dev 模式专用：检测「key 命中复用但数据引用已变化」的陈旧行。
+      // 生产构建中 __VITARX_DEV__ 为编译期常量 false，整个创建被消除，零运行时开销。
+      const stale = __VITARX_DEV__ ? createStaleRefDetector(componentName, location) : null
+
       props.onBeforeUpdate && props.onBeforeUpdate(listView.children)
 
       // 全量卸载
@@ -280,7 +297,7 @@ export function For<T>(props: ForProps<T>): ListView {
           const key = newKeys[i]
           const indexRef = shallowRef(i)
           const view = buildView(list[i], indexRef)
-          itemMap.set(key, { view, indexRef })
+          itemMap.set(key, { view, indexRef, item: list[i] })
           listView.append(view)
           ensureMounted(view, listView, null, props.onEnter)
         }
@@ -302,6 +319,7 @@ export function For<T>(props: ForProps<T>): ListView {
       while (oldStart <= oldEnd && newStart <= newEnd) {
         const [oldKey, oldRec] = oldRecords[oldStart]
         if (oldKey !== newKeys[newStart]) break
+        stale?.check(oldRec.item, list[newStart], oldKey, newStart)
         oldRec.indexRef.value = newStart
         newMap.set(oldKey, oldRec)
         oldStart++
@@ -312,6 +330,7 @@ export function For<T>(props: ForProps<T>): ListView {
       while (oldStart <= oldEnd && newStart <= newEnd) {
         const [oldKey, oldRec] = oldRecords[oldEnd]
         if (oldKey !== newKeys[newEnd]) break
+        stale?.check(oldRec.item, list[newEnd], oldKey, newEnd)
         oldRec.indexRef.value = newEnd
         newMap.set(oldKey, oldRec)
         oldEnd--
@@ -338,6 +357,7 @@ export function For<T>(props: ForProps<T>): ListView {
           const oldIndex = keyToOldIndex.get(key)
           if (oldIndex != null) {
             const record = oldRecords[oldIndex][1]
+            stale?.check(record.item, list[newIndex], key, newIndex)
             record.indexRef.value = newIndex
             newMap.set(key, record)
             sourceIndex[i] = oldIndex
@@ -346,12 +366,14 @@ export function For<T>(props: ForProps<T>): ListView {
             const reused = pendingRemoved.get(key)
             if (reused) {
               pendingRemoved.delete(key)
+              // 复用离场动画中的行：行内容仍是 reused.item 的快照，引用基准保持不变
+              stale?.check(reused.item, list[newIndex], key, newIndex)
               reused.indexRef.value = newIndex
-              newMap.set(key, { view: reused.view, indexRef: reused.indexRef })
+              newMap.set(key, { view: reused.view, indexRef: reused.indexRef, item: reused.item })
             } else {
               const indexRef = shallowRef(newIndex)
               const view = buildView(list[newIndex], indexRef)
-              newMap.set(key, { view, indexRef })
+              newMap.set(key, { view, indexRef, item: list[newIndex] })
             }
           }
         }
@@ -399,6 +421,10 @@ export function For<T>(props: ForProps<T>): ListView {
 
       // 更新 itemMap
       itemMap = newMap
+
+      // 聚合输出本周期检测到的陈旧引用警告（须在用户 onAfterUpdate 回调之前，
+      // 避免回调异常中断 effect 导致警告丢失）
+      stale?.flush()
 
       props.onAfterUpdate && props.onAfterUpdate(listView.children)
     })
