@@ -1,3 +1,10 @@
+## [4.0.9](https://github.com/vitarx-lib/core/compare/v4.0.8...v4.0.9) (2026-10-06)
+
+
+### Features
+
+* **runtime-core:** 新增 For 组件 dev 模式陈旧引用检测警告 ([1e99181](https://github.com/vitarx-lib/core/commit/1e991819e3c0cfe9820a58190586d1ba99eb1571))
+
 ## [4.0.8](https://github.com/vitarx-lib/core/compare/v4.0.7...v4.0.8) (2026-09-30)
 
 
