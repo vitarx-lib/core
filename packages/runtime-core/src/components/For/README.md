@@ -122,6 +122,7 @@ function NumberedList() {
 | 场景                               | 做法                                                                                     |
 |------------------------------------|------------------------------------------------------------------------------------------|
 | 行数据变化                         | **原地修改**：直接修改响应式数组中该行对象的属性，行内信号精准更新对应 DOM               |
+| 全量数据刷新（服务端拉取）         | **syncList**（4.1.0+）：按 key 把新数据回写进既有数组，同 key 行复用并元素级精确更新     |
 | 重排 / 过滤 / 增删                 | 替换数组时**保持未变化项的对象引用稳定**（`slice` / `filter` / `splice` 均满足）         |
 | 内容即身份（版本化数据、缓存失效） | **将可变内容纳入 key**：`key={item => item.id + ':' + item.version}`，内容变化即重建该行 |
 
@@ -131,6 +132,11 @@ function NumberedList() {
 // ❌ 反模式：重新拉取全量数据并整体替换数组（Vue/React 不可变习惯）
 const res = await fetchUsers()
 items.value = res.data // 全部是新对象引用：同 key 行被复用，但行内容不会更新
+
+// ✅ 正解：syncList 按 key 回写进既有数组，无需替换数组引用（4.1.0+）
+import { syncList } from 'vitarx'
+const res = await fetchUsers()
+syncList(items.value, res.data, 'id')
 ```
 
 同 key 但对象引用变化时，行内容**不会**自动更新（`children` 只执行一次）。
