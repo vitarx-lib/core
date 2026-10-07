@@ -5,7 +5,7 @@ export {
   type ComputedGetter,
   type ComputedSetter
 } from './computed/index.js'
-export { reactive, shallowReactive } from './reactive/index.js'
+export { reactive, shallowReactive, syncList, type SyncKey } from './reactive/index.js'
 export { readonly, shallowReadonly } from './readonly/index.js'
 export {
   GetterRef,

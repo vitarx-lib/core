@@ -14,6 +14,9 @@ export {
 // 信号转换
 export { markRaw, toRaw, toRef, toRefs, toValue, unref } from '@vitarx/responsive'
 
+// 列表数据同步（元素级更新的应用层通道）
+export { syncList, type SyncKey } from '@vitarx/responsive'
+
 // 类型判断
 export { isComputed, isReactive, isReadonly, isRef } from '@vitarx/responsive'
 
