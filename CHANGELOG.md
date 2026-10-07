@@ -1,3 +1,10 @@
+# [4.1.0](https://github.com/vitarx-lib/core/compare/v4.0.9...v4.1.0) (2026-10-07)
+
+
+### Features
+
+* **responsive:** 新增 syncList 列表数据同步工具 ([86136af](https://github.com/vitarx-lib/core/commit/86136af7bae5f0b5dd9199ac13dd440476c99a22))
+
 ## [4.0.9](https://github.com/vitarx-lib/core/compare/v4.0.8...v4.0.9) (2026-10-06)
 
 
