@@ -1,3 +1,9 @@
+## [4.1.1](https://github.com/vitarx-lib/core/compare/v4.1.0...v4.1.1) (2026-11-01)
+
+
+### Bug Fixes
+
+* **runtime-core:** 修复 ModelRef 受控回写去重与 Ref 直传解包缺陷 ([19846bb](https://github.com/vitarx-lib/core/commit/19846bb94a7614c92d15cea3ee4ae9d416eceb6a))
 # [4.1.0](https://github.com/vitarx-lib/core/compare/v4.0.9...v4.1.0) (2026-10-07)
 
 
