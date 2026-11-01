@@ -28,6 +28,7 @@
     "@vitarx/init-husky": "^1.1.0",
     "@vitest/coverage-v8": "^4.1.12",
     "chalk": "^5.6.2",
+    "conventional-changelog-cli": "^5.0.0",
     "husky": "^9.1.7",
     "jsdom": "^26.1.0",
     "madge": "^8.0.0",
