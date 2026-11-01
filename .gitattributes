@@ -1,0 +1,45 @@
+# 自动检测文本文件并统一为 LF 换行符
+* text=auto eol=lf
+
+# 明确指定文本文件类型，强制使用 LF
+*.js        text eol=lf
+*.jsx       text eol=lf
+*.ts        text eol=lf
+*.tsx       text eol=lf
+*.mjs       text eol=lf
+*.cjs       text eol=lf
+*.json      text eol=lf
+*.md        text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.html      text eol=lf
+*.css       text eol=lf
+*.scss      text eol=lf
+*.vue       text eol=lf
+*.svg       text eol=lf
+
+# 配置文件
+.editorconfig  text eol=lf
+.gitignore     text eol=lf
+.gitattributes text eol=lf
+.prettierrc*   text eol=lf
+.eslintrc*     text eol=lf
+
+# Shell 脚本必须使用 LF
+*.sh        text eol=lf
+
+# 二进制文件不做换行符转换
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.webp      binary
+*.woff      binary
+*.woff2     binary
+*.ttf       binary
+*.eot       binary
+*.pdf       binary
+*.zip       binary
+*.gz        binary
+*.tgz       binary
