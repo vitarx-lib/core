@@ -67,6 +67,7 @@ export {
   useId,
   useModel,
   useRef,
+  type ModelRefValue,
   type WithModelEvent
 } from './shared/index.js'
 export type {

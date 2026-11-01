@@ -65,6 +65,7 @@ export type {
   PlainTextProps,
   FragmentProps,
   DynamicProps,
+  ModelRefValue,
   WithModelEvent,
   Directive,
   DirectiveBinding,
