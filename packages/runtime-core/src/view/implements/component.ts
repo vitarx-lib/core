@@ -81,7 +81,9 @@ export class ComponentView<T extends Component = Component> extends BaseView<
     this.ref = ref
     let resolvedProps: AnyProps
     if (!inputProps || !isPlainObject(component.defaultProps)) {
-      resolvedProps = props || component.defaultProps || {}
+      // resolveProps 会移除原始对象中的 ref/v-bind；无默认属性时也必须使用
+      // 解析后的对象，否则展开绑定的值、事件与响应式 getter 会全部丢失。
+      resolvedProps = inputProps || component.defaultProps || {}
     } else {
       resolvedProps = mergeProps(component.defaultProps, inputProps)
     }
