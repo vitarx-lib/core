@@ -1,3 +1,9 @@
+## [4.1.2](https://github.com/vitarx-lib/core/compare/v4.1.1...v4.1.2) (2026-11-07)
+
+
+### Bug Fixes
+
+* **runtime-core:** 修复组件默认属性及绑定属性解析问题 ([892ce6f](https://github.com/vitarx-lib/core/commit/892ce6f1aa561c8cb02d91d6842fbe75f54303c1))
 ## [4.1.1](https://github.com/vitarx-lib/core/compare/v4.1.0...v4.1.1) (2026-11-01)
 
 
