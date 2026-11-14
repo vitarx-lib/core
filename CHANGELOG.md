@@ -1,3 +1,9 @@
+## [4.1.3](https://github.com/vitarx-lib/core/compare/v4.1.2...v4.1.3) (2026-11-14)
+
+
+### Bug Fixes
+
+* **runtime-core:** 修复缓存视图复用中的 DOM 插入和移除问题 ([bac652d](https://github.com/vitarx-lib/core/commit/bac652d91a2a24b4f1028e6cf5fcf4a53fdbb7fb))
 ## [4.1.2](https://github.com/vitarx-lib/core/compare/v4.1.1...v4.1.2) (2026-11-07)
 
 
