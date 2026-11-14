@@ -299,6 +299,9 @@ export class DOMRenderer implements ViewRenderer {
   remove(node: HostNode): void {
     if (!this.isFragment(node)) return node.remove()
     const { $startAnchor: start, $endAnchor: end } = node
+    // 缓存停用时已摘除 DOM，最终销毁仍可能再次移除；与 Element.remove 一样保持幂等。
+    // 仅两个锚点都脱离父节点时跳过，部分锚点丢失仍由 Range 暴露结构错误。
+    if (!start.parentNode && !end.parentNode) return
     const range = document.createRange()
     range.setStartBefore(start)
     range.setEndAfter(end)

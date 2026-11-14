@@ -336,8 +336,10 @@ export class DynamicView<T = any> extends BaseView<ViewKind.DYNAMIC, HostNode> {
         next.mount(anchor ?? prev.node, 'insert')
       }
     } else if (!next.isActive && this.isMounted) {
-      // 缓存视图复用：插入 DOM（状态已在 commitPrev 后对齐）
-      renderer.replace(next.node, anchor ?? prev.node)
+      // 复用缓存只插入新节点，旧节点必须留给 commitPrev 统一清理。
+      // replace 会提前移除旧 Fragment，导致后续清理重复操作已脱离 DOM 的锚点，
+      // 也会使 in-out / 默认模式的离场节点在动画结束前消失。
+      renderer.insert(next.node, anchor ?? prev.node)
     }
 
     // 清理锚点
