@@ -1,3 +1,9 @@
+## [4.1.4](https://github.com/vitarx-lib/core/compare/v4.1.3...v4.1.4) (2026-11-22)
+
+
+### Bug Fixes
+
+* **teleport:** 修复冻结恢复时传送内容挂载和卸载问题 ([f7535f5](https://github.com/vitarx-lib/core/commit/f7535f50df927280ffcf3b656bbcdccfbf4a4e92))
 ## [4.1.3](https://github.com/vitarx-lib/core/compare/v4.1.2...v4.1.3) (2026-11-14)
 
 
