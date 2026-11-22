@@ -1,7 +1,10 @@
+/* 管理传送子视图在目标容器中的挂载、冻结恢复和销毁。 */
 import {
   createCommentView,
   defineValidate,
   getInstance,
+  getRenderer,
+  type HostContainer,
   onBeforeMount,
   onDispose,
   onHide,
@@ -109,8 +112,9 @@ function Teleport(props: TeleportProps): View {
   onInit(() => {
     child.init(instance.subViewContext)
   })
+  let target: HostContainer | null = null
   const mount = () => {
-    const target = getTarget(to, instance.view.location)
+    target = getTarget(to, instance.view.location)
     if (target) child.mount(target)
   }
   if (defer) {
@@ -118,15 +122,17 @@ function Teleport(props: TeleportProps): View {
   } else {
     onBeforeMount(mount)
   }
-  // 兼容停用/恢复
+  // 目标容器在页面 DOM 之外，冻结时须单独摘除传送内容。
   onShow(() => {
-    if (child.isRuntime && !child.isActive) {
+    if (target && child.isMounted && !child.isActive) {
+      getRenderer().append(child.node, target)
       child.activate()
     }
   })
   onHide(() => {
-    if (child.isRuntime && child.isActive) {
+    if (child.isMounted && child.isActive) {
       child.deactivate()
+      getRenderer().remove(child.node)
     }
   })
   // 销毁时销毁子组件
