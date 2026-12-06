@@ -22,7 +22,6 @@ export {
   queueJob,
   queuePostFlushJob,
   queuePreFlushJob,
-  queueViewJob,
   removeJob,
   type JobRemovalMode,
   type Scheduler

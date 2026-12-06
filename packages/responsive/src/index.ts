@@ -26,7 +26,6 @@ export {
   queueJob,
   queuePostFlushJob,
   queuePreFlushJob,
-  queueViewJob,
   removeFromOwnerScope,
   removeJob,
   reportEffectError,
