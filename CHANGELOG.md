@@ -1,3 +1,9 @@
+## [4.1.5](https://github.com/vitarx-lib/core/compare/v4.1.4...v4.1.5) (2026-12-06)
+
+
+### Bug Fixes
+
+* **runtime-core:** 修复条件子树卸载时序 ([bf742fa](https://github.com/vitarx-lib/core/commit/bf742fabb527482e3565b0b1f0a94be0288d9b51))
 ## [4.1.4](https://github.com/vitarx-lib/core/compare/v4.1.3...v4.1.4) (2026-11-22)
 
 
