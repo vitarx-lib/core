@@ -1,3 +1,9 @@
+## [4.1.6](https://github.com/vitarx-lib/core/compare/v4.1.5...v4.1.6) (2026-12-06)
+
+
+### Bug Fixes
+
+* **runtime-core:** 回滚 v4.1.5 的条件子树调度改动 ([3514a50](https://github.com/vitarx-lib/core/commit/3514a50037b79ee74352182ded673f94c9737160))
 ## [4.1.5](https://github.com/vitarx-lib/core/compare/v4.1.4...v4.1.5) (2026-12-06)
 
 

@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "version": "4.1.5",
+  "version": "4.1.6",
   "workspaces": [
     "packages/*"
   ],
