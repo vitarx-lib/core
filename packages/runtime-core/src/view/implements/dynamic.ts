@@ -1,4 +1,4 @@
-import { isRef, type Ref, watch, Watcher } from '@vitarx/responsive'
+import { isRef, queueJob, queueViewJob, type Ref, watch, type Watcher } from '@vitarx/responsive'
 import { isArray, logger } from '@vitarx/utils'
 import { ViewKind } from '../../constants/index.js'
 import { getRenderer, withDirectives } from '../../runtime/index.js'
@@ -19,6 +19,9 @@ import { BaseView } from './base.js'
 import { ListView } from './list.js'
 
 type SourceValueType = 'view' | 'text' | 'empty' | 'array'
+
+/** 父视图在初始化子树前取得顺序号，批量更新时可先处置父视图。 */
+let nextViewOrder = 0
 
 /**
  * 递归解包 Ref，支持任意深度的嵌套 Ref
@@ -169,6 +172,7 @@ export class DynamicView<T = any> extends BaseView<ViewKind.DYNAMIC, HostNode> {
    * 初始化视图
    */
   protected override doInit(): void {
+    const order = nextViewOrder++
     this.#initView(unrefDeep(this.source.value))
     this.effect = watch(
       () => unrefDeep(this.source.value),
@@ -185,6 +189,11 @@ export class DynamicView<T = any> extends BaseView<ViewKind.DYNAMIC, HostNode> {
       },
       { scope: false, flush: 'main' }
     )
+    this.effect.scheduler = job => {
+      // 已存在的子树可能被移除；须在旧子树的异步监听读取新属性前处理切换。
+      if (this.cachedType === 'view' || this.cachedType === 'array') queueViewJob(job, order)
+      else queueJob(job)
+    }
   }
   /**
    * 释放资源

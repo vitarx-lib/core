@@ -5,6 +5,7 @@ import { logger } from '@vitarx/utils'
  *
  * 核心功能：
  * - 三阶段任务队列：preFlush（准备阶段）→ main（执行阶段）→ postFlush（清理阶段）
+ * - 待切换的结构视图优先于可能属于旧子树的准备和执行任务
  * - 微任务调度：基于 Promise 微任务的异步执行
  * - 同步执行支持：提供 flushSync 立即同步执行所有任务的能力
  *
@@ -39,6 +40,15 @@ const resolvedPromise = Promise.resolve()
 // =============================
 /** 准备阶段队列 - 在主任务执行前运行，用于准备工作和前置处理 */
 let preFlushQueue: QueueSet = new Set()
+
+/** 结构视图队列 - 记录视图初始化顺序，先更新外层再处理尚未卸载的内层。 */
+const viewQueue = new Map<Job, number>()
+
+/** 等待本次信号传播完成的同步观察器。 */
+const syncWatchQueue: QueueSet = new Set()
+
+/** 计算属性会递归触发信号，只在最外层结束后运行同步观察器。 */
+let signalDispatchDepth = 0
 
 /** 主任务队列 - 组件更新等核心任务 */
 let mainQueue: QueueSet = new Set()
@@ -105,8 +115,9 @@ function addJobToQueue<T extends Job>(queue: QueueSet, job: T): void {
  * - 这种方式确保在执行过程中新添加的任务会在下一轮循环中处理
  *
  * @param queue 要执行的任务队列
+ * @param beforeJob 常规任务执行前处理待切换的结构视图
  */
-function flushJobMap(queue: QueueSet): void {
+function flushJobMap(queue: QueueSet, beforeJob?: () => void): void {
   if (queue.size === 0) return
 
   // 循环处理，确保执行过程中添加的新任务也会被执行
@@ -117,15 +128,38 @@ function flushJobMap(queue: QueueSet): void {
 
     // 执行快照中的任务
     for (const job of jobs) {
-      try {
-        // 执行任务，传入参数
-        job()
-      } catch (err) {
-        // 捕获并记录异常，但不中断整个刷新流程
-        logger.error('[Scheduler] Job execution error:', err)
-      }
+      beforeJob?.()
+      runJob(job)
     }
     // 如果在执行过程中有新任务加入，它们会在下一轮循环中被处理
+  }
+}
+
+/**
+ * 执行单项任务
+ *
+ * 一个任务抛出的异常不能阻止其他任务或旧子树的清理。
+ *
+ * @param job 待执行的任务
+ */
+function runJob(job: Job): void {
+  try {
+    job()
+  } catch (err) {
+    logger.error('[Scheduler] Job execution error:', err)
+  }
+}
+
+/**
+ * 优先更新已有子树的视图
+ *
+ * 按初始化顺序处理，避免依赖触发顺序让旧子树先读取已失效的属性。
+ */
+function flushViewJobs(): void {
+  while (viewQueue.size > 0) {
+    const jobs = [...viewQueue].sort((first, second) => first[1] - second[1])
+    viewQueue.clear()
+    for (const [job] of jobs) runJob(job)
   }
 }
 
@@ -139,6 +173,58 @@ function flushJobMap(queue: QueueSet): void {
  */
 export function queuePreFlushJob(job: Job): void {
   addJobToQueue(preFlushQueue, job)
+}
+
+/**
+ * 开始一层信号传播
+ *
+ * 先收集依赖链上的结构更新，再执行同步观察器。
+ *
+ * @internal
+ */
+export function beginSignalDispatch(): void {
+  signalDispatchDepth++
+}
+
+/**
+ * 结束一层信号传播
+ *
+ * 最外层写入返回前，先切换结构，再执行尚未释放的同步观察器。
+ *
+ * @internal
+ */
+export function endSignalDispatch(): void {
+  if (--signalDispatchDepth === 0) flushJobMap(syncWatchQueue, flushViewJobs)
+}
+
+/**
+ * 调度同步观察器
+ *
+ * 在信号传播内收集任务，避免依赖通知顺序导致旧子树访问已失效的属性；
+ * 写入返回前仍同步完成，传播之外的调用立即运行。
+ *
+ * @param job 同步观察任务
+ * @internal
+ */
+export function queueSyncWatchJob(job: Job): void {
+  if (signalDispatchDepth > 0) {
+    syncWatchQueue.add(job)
+  } else {
+    job()
+  }
+}
+
+/**
+ * 调度可能替换现有子树的更新
+ *
+ * 供 runtime-core 调用。子树卸载先于旧子树的监听，普通文本仍用主任务队列。
+ *
+ * @param job 视图更新任务
+ * @param order 视图初始化顺序
+ */
+export function queueViewJob(job: Job, order: number): void {
+  viewQueue.set(job, order)
+  scheduleFlush()
 }
 
 /**
@@ -187,9 +273,13 @@ export function removeJob(job: Job, mode: JobRemovalMode = 'all'): boolean {
     case 'all':
     default:
       const removedFromPre = preFlushQueue.delete(job)
+      const removedFromView = viewQueue.delete(job)
+      const removedFromSync = syncWatchQueue.delete(job)
       const removedFromMain = mainQueue.delete(job)
       const removedFromPost = postFlushQueue.delete(job)
-      return removedFromPre || removedFromMain || removedFromPost
+      return (
+        removedFromPre || removedFromView || removedFromSync || removedFromMain || removedFromPost
+      )
   }
 }
 
@@ -211,9 +301,11 @@ export function flushSync(): void {
   isFlushing = true
 
   try {
-    // 按顺序执行各阶段任务
-    flushJobMap(preFlushQueue)
-    flushJobMap(mainQueue)
+    // 准备任务也可能改变渲染条件，执行下一项前再次处理结构视图。
+    flushViewJobs()
+    flushJobMap(preFlushQueue, flushViewJobs)
+    flushJobMap(mainQueue, flushViewJobs)
+    flushViewJobs()
     flushJobMap(postFlushQueue)
   } finally {
     isFlushing = false
@@ -227,6 +319,8 @@ export function flushSync(): void {
  */
 export function clearAllJobs(): void {
   preFlushQueue.clear()
+  viewQueue.clear()
+  syncWatchQueue.clear()
   mainQueue.clear()
   postFlushQueue.clear()
   isFlushPending = false

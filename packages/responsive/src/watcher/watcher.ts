@@ -9,6 +9,7 @@ import {
   queuePreFlushJob,
   type Scheduler
 } from '../core/index.js'
+import { queueSyncWatchJob } from '../core/scheduler/index.js'
 import type { FlushMode, WatcherOptions } from './types.js'
 
 /**
@@ -39,7 +40,7 @@ export abstract class Watcher extends Effect {
     pre: queuePreFlushJob,
     main: queueJob,
     post: queuePostFlushJob,
-    sync: (job: () => void) => job()
+    sync: queueSyncWatchJob
   }
   /**
    * 调度器
